@@ -205,6 +205,21 @@ export function resolveTrainingFormation(players, size, saved = {}) {
   saved = saved || {};
   const automatic = !Object.hasOwn(TRAINING_FORMATIONS, saved.formation) || saved.automatic === true;
   const options = automatic ? getTrainingModuleOptions(size) : [saved.formation];
+
+  // Reuse the generated layout while its module and positions still fit the team.
+  if (saved.automatic === true && options.includes(saved.formation)) {
+    const positions = TRAINING_FORMATIONS[saved.formation];
+    const playersById = new Map(players.map((player) => [String(player.id), player]));
+    const entries = Object.entries(saved.slots || {});
+    const assignedIds = new Set(entries.map(([, id]) => String(id)));
+    const slots = entries.map(([index, id]) => [index, playersById.get(String(id))]);
+    if (slots.length === players.length && assignedIds.size === players.length && slots.every(([index, player]) =>
+      Object.hasOwn(positions, index) && player && trainingPositionFit(player, positions[index]) >= 0
+    )) {
+      return { formation: saved.formation, slots: Object.fromEntries(slots), automatic };
+    }
+  }
+
   let best;
   for (const formation of options) {
     const candidate = scoreLayout(players.map((player) => ({ player })), [formation], formation === saved.formation ? [saved.slots] : []);

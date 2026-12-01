@@ -53,6 +53,23 @@ assert.equal(plan.formations[0].automatic, true);
 for(const side of sides){
   for(const [slot, p] of Object.entries(side.slots)) assert(trainingPositionFit(p,TRAINING_FORMATIONS[side.formation][slot])>=0);
 }
+const generatedTeam = [
+  goalkeeper, leftBack, centerBack, rightBack,
+  player("wingback", "Mediano", ["Ala sinistra"]),
+  player("attacker", "Trequartista", ["Punta centrale"]),
+];
+const generatedLayout = {
+  formation: "3-4-1", automatic: true,
+  slots: { 0: "g", 1: "ts", 2: "dc", 3: "td", 4: "wingback", 5: "attacker" },
+};
+assert.deepEqual(serializeTrainingFormation(resolveTrainingFormation(generatedTeam, 9, generatedLayout)), generatedLayout,
+  "The pitch displays the generator’s layout even when it could choose another automatic module");
+const incomingGoalkeeper = player("new-g", "Portiere");
+const changedTeam = [...generatedTeam.slice(1), incomingGoalkeeper];
+const refreshed = resolveTrainingFormation(changedTeam, 9, generatedLayout);
+assert.equal(refreshed.slots[0], incomingGoalkeeper, "An old automatic layout is refreshed when the squad changes");
+assert(!starters(refreshed).includes(goalkeeper));
+
 const flexible = player("flex","Difensore Centrale",["Portiere"]);
 const midfield = player("mid","Centrocampista");
 const striker = player("forward","Centravanti");

@@ -2126,7 +2126,7 @@ function TeamGenerator({ availablePlayers = [], numTeams, assignments, playersPe
     });
     // bench condiviso: distribuisce round-robin tra squadre esistenti
     onBench.forEach((p, idx) => { next[String(p.id)] = benchKey(idx % numTeams); });
-    onChange({ assignments: next, numTeams });
+    onChange({ assignments: next, numTeams, formations: {} });
   }
 
   function generateBalanced() {
@@ -2472,7 +2472,7 @@ function FormationView({ teams, benches = [], teamColors, numTeams, teamSize, sa
   const unplaced = players.filter(({ id }) => !placed.has(String(id)));
   const slots = FORMATIONS_DEF[formation];
   const signature = JSON.stringify([activeTeam, formation, Object.entries(slotMap).map(([index, p]) => [index, p.id])]);
-  const selected = selection?.signature === signature ? selection.index : null;
+  const selected = selection?.base === savedFormations && selection?.signature === signature ? selection.index : null;
 
   function replaceLayout(value) {
     setDraft({ base: savedFormations, values: { ...overrides, [activeTeam]: value } });
@@ -2481,7 +2481,7 @@ function FormationView({ teams, benches = [], teamColors, numTeams, teamSize, sa
 
   function setFormation(value) {
     replaceLayout(value === "auto"
-      ? { ...serializeTrainingFormation(layout), automatic: true }
+      ? { automatic: true }
       : { formation: value, automatic: false, slots: value === formation ? serializeTrainingFormation(layout).slots : {} });
   }
 
@@ -2493,7 +2493,7 @@ function FormationView({ teams, benches = [], teamColors, numTeams, teamSize, sa
   const ROLE_BADGE_COLORS = { P:"#ca8a04", D:"#2563eb", C:"#16a34a", A:"#dc2626" };
 
   function clickSlot(idx) {
-    if (selected === null) { setSelection({ signature, index: idx }); return; }
+    if (selected === null) { setSelection({ base: savedFormations, signature, index: idx }); return; }
     if (selected === idx) { setSelection(null); return; }
     if ((slotMap[selected] && trainingPositionFit(slotMap[selected], slots[idx]) < 0) ||
       (slotMap[idx] && trainingPositionFit(slotMap[idx], slots[selected]) < 0)) {
