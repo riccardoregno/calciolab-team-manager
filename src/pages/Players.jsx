@@ -42,13 +42,15 @@ const PLAYER_ROLE_SUGGESTIONS = [
 ];
 const NEW_PLAYER_DRAFT_KEY = "calciolab_new_player_draft_v1";
 
-function getEmptyPlayerForm(gruppoFilter = "tutti") {
+const DEFAULT_ROSTER_GROUP = "prima";
+
+function getEmptyPlayerForm(gruppoFilter = DEFAULT_ROSTER_GROUP) {
   return {
     ...emptyPlayer(),
     firstName: "",
     lastName: "",
     status: "Disponibile",
-    gruppo: gruppoFilter !== "tutti" ? gruppoFilter : "prima",
+    gruppo: gruppoFilter !== "tutti" ? gruppoFilter : DEFAULT_ROSTER_GROUP,
   };
 }
 
@@ -107,7 +109,7 @@ function Players({ players, setPlayers, sessions = [], matches = [], loading = f
   const location = useLocation();
   const navigate = useNavigate();
   const { canManage } = useAreaPermission();
-  const urlGruppo = new URLSearchParams(location.search).get("gruppo") || "tutti";
+  const urlGruppo = new URLSearchParams(location.search).get("gruppo") || DEFAULT_ROSTER_GROUP;
   const openModal = new URLSearchParams(location.search).get("modal") === PLAYER_MODAL_QUERY;
 
   const { showToast, ToastContainer } = useToast();
@@ -177,15 +179,14 @@ function Players({ players, setPlayers, sessions = [], matches = [], loading = f
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openModal]);
 
-  // Birthday players (today)
-  const birthdayPlayers = players.filter((p) => isBirthdayToday(p.birthDate));
-
   // I contatori "totale", "disponibili", "infortunati", "età media" e i reparti
   // riguardano solo la Prima Squadra: i Juniores sono un gruppo a parte e non
   // devono alterare le statistiche complessive della rosa principale.
   const activePlayers = players.filter((player) => !hasPlayerTransferred(player));
   const transferredCount = players.length - activePlayers.length;
   const primaPlayers = activePlayers.filter((p) => (p.gruppo || "prima") === "prima");
+  const isInSelectedGroup = (player) => gruppoFilter === "tutti" || (player.gruppo || DEFAULT_ROSTER_GROUP) === gruppoFilter;
+  const birthdayPlayers = activePlayers.filter((player) => isInSelectedGroup(player) && isBirthdayToday(player.birthDate));
 
   // Average team age (solo prima squadra)
   const averageAge = getTeamAverageAge(primaPlayers);
@@ -195,7 +196,7 @@ function Players({ players, setPlayers, sessions = [], matches = [], loading = f
   const showTabs = presentGroups.length > 1 || presentGroups.some((g) => g !== "prima");
 
   // Ruoli unici nella rosa (ordinati alfabeticamente)
-  const uniqueRoles = [...new Set(players.map((p) => p.role || "").filter(Boolean))].sort();
+  const uniqueRoles = [...new Set(players.filter(isInSelectedGroup).map((p) => p.role || "").filter(Boolean))].sort();
 
   // Calcolo età da data di nascita
   function calcAge(birthDate) {
@@ -213,12 +214,11 @@ function Players({ players, setPlayers, sessions = [], matches = [], loading = f
     (f) => f !== "tutti"
   ).length;
 
-  const rosterPool = filterStatus === "Trasferito" ? players : activePlayers;
+  const rosterPool = (filterStatus === "Trasferito" ? players : activePlayers).filter(isInSelectedGroup);
   const filteredPlayers = searchNavigationItems(rosterPool, search, (player) => `${player.first_name || player.firstName || ""} ${
       player.last_name || player.lastName || ""
     } ${player.name || ""} ${player.role || ""}`
   ).filter((player) => {
-    const matchesGroup = gruppoFilter === "tutti" || (player.gruppo || "prima") === gruppoFilter;
     const matchesStatus =
       filterStatus === "tutti" || (hasPlayerTransferred(player) ? "Trasferito" : player.status || "Disponibile") === filterStatus;
     const matchesRole = filterRole === "tutti" || (player.role || "") === filterRole;
@@ -234,7 +234,7 @@ function Players({ players, setPlayers, sessions = [], matches = [], loading = f
       (filterAge === "18-23" && age !== null && age >= 18 && age <= 23) ||
       (filterAge === "24-30" && age !== null && age >= 24 && age <= 30) ||
       (filterAge === "o30" && age !== null && age > 30);
-    return matchesGroup && matchesStatus && matchesRole && matchesRoleFamily && matchesFoot && matchesAge;
+    return matchesStatus && matchesRole && matchesRoleFamily && matchesFoot && matchesAge;
   });
 
   // Ordinamento di default per ruolo: Portiere, Difensore, Centrocampista, Attaccante
@@ -279,7 +279,7 @@ function Players({ players, setPlayers, sessions = [], matches = [], loading = f
     { P: 0, D: 0, C: 0, A: 0 }
   );
 
-  function resetRosterFilters(group = "tutti") {
+  function resetRosterFilters(group = DEFAULT_ROSTER_GROUP) {
     setSearch("");
     setFilterStatus("tutti");
     setFilterRole("tutti");
@@ -393,7 +393,7 @@ function Players({ players, setPlayers, sessions = [], matches = [], loading = f
 
   function changeGroupFilter(group, { replace = false } = {}) {
     const params = new URLSearchParams(location.search);
-    if (group && group !== "tutti") {
+    if (group && group !== DEFAULT_ROSTER_GROUP) {
       params.set("gruppo", group);
     } else {
       params.delete("gruppo");
@@ -494,8 +494,9 @@ function Players({ players, setPlayers, sessions = [], matches = [], loading = f
   }
 
   const archiveControl = transferredCount > 0 && <Button variant="ghost" aria-pressed={filterStatus === "Trasferito"} style={{ marginTop: isMobile ? 8 : 0, marginLeft: isMobile ? 8 : 0 }} onClick={() => {
-    resetRosterFilters();
-    setFilterStatus(filterStatus === "Trasferito" ? "tutti" : "Trasferito");
+    const archiveOpen = filterStatus === "Trasferito";
+    resetRosterFilters(archiveOpen ? DEFAULT_ROSTER_GROUP : "tutti");
+    setFilterStatus(archiveOpen ? "tutti" : "Trasferito");
   }}>{t("pages.players.transferredArchive")} ({transferredCount})</Button>;
 
   return (
@@ -787,10 +788,11 @@ function Players({ players, setPlayers, sessions = [], matches = [], loading = f
         {/* Tab filtro gruppo — visibili solo se ci sono più gruppi */}
         {(showTabs || (!isMobile && transferredCount > 0)) && (
           <div style={pStyles.tabs}>
-            {(showTabs ? ["tutti", ...presentGroups] : []).map((g) => (
+            {(showTabs ? [DEFAULT_ROSTER_GROUP, ...presentGroups.filter((group) => group !== DEFAULT_ROSTER_GROUP), "tutti"] : []).map((g) => (
               <button
                 key={g}
                 type="button"
+                aria-pressed={gruppoFilter === g && filterStatus !== "Trasferito"}
                 onClick={() => {
                   if (filterStatus === "Trasferito") setFilterStatus("tutti");
                   changeGroupFilter(g);
