@@ -12,7 +12,7 @@ import SearchBar from "../components/ui/SearchBar";
 import { useAreaPermission } from "../components/auth/permissionContext";
 import { useAuth } from "../hooks/useAuth";
 import { styles } from "../styles/index.js";
-import { comparePlayersByName, confirmUnrecordedTrainingPresences, formatShortDate, getPlayerSortKey, getPlayerUnavailabilityOnDate, getTrainingConfirmationStatus, hasPlayerTransferred, getRecordedTrainingStatus, getRecordedTrainingMinutes, isTrainingParticipation, getCompletedTrainingEvents, getTrainingAttendanceSummary, formatTrainingAttendance, isFriendlyMatch, TRAINING_ATTENDANCE_PENDING } from "../utils/helpers";
+import { comparePlayersByName, confirmUnrecordedTrainingPresences, formatShortDate, getPlayerSortKey, getPlayerUnavailabilityOnDate, getTrainingConfirmationStatus, hasPlayerTransferred, isPlayerEligibleForTraining, getRecordedTrainingStatus, getRecordedTrainingMinutes, isTrainingParticipation, getCompletedTrainingEvents, getTrainingAttendanceSummary, formatTrainingAttendance, isFriendlyMatch, TRAINING_ATTENDANCE_PENDING } from "../utils/helpers";
 import { hasTrainingEnded } from "../utils/trainingArchive";
 import { fetchTeamRpe } from "../services/sessionRpe";
 import { useTranslation } from "../i18n";
@@ -98,6 +98,12 @@ function getMatchStatus(player, session) {
 function getSessionStatus(player, session) {
   if (session.isMatch && !session.isFriendly) return getMatchStatus(player, session);
   return getTrainingConfirmationStatus(player, session);
+}
+
+function getAttendanceRosterLabel(player, session, t) {
+  if (hasPlayerTransferred(player, session.date)) return t("pages.playerDetail.profile.transferred");
+  if (session.isMatch && !session.isFriendly) return "";
+  return isPlayerEligibleForTraining(player, session.date) ? "" : t("pages.playerDetail.profile.beforeRosterEntry");
 }
 
 function findOverlappingAbsence(player, dateStr, { type, excludeType } = {}) {
@@ -375,7 +381,7 @@ export default function AttendanceRegister({ players = [], sessions = [], setSes
   }
 
   function cycleStatus(session, player) {
-    if (!canManage || hasPlayerTransferred(player, session.date) || (session.isMatch && !session.isFriendly)) return;
+    if (!canManage || !isPlayerEligibleForTraining(player, session.date) || (session.isMatch && !session.isFriendly)) return;
     const playerId = String(player.id);
     const current = hasTrainingEnded(session) ? getTrainingConfirmationStatus(player, session) : getRecordedTrainingStatus(player, session);
     const currentIndex = STATUS_FLOW.indexOf(current);
@@ -391,7 +397,7 @@ export default function AttendanceRegister({ players = [], sessions = [], setSes
         if (status === "Presente") return confirmUnrecordedTrainingPresences(item, targetPlayers);
         const nextAttendance = { ...(item.attendance || {}) };
         targetPlayers.forEach((player) => {
-          if (hasPlayerTransferred(player, session.date)) return;
+          if (!isPlayerEligibleForTraining(player, session.date)) return;
           const playerId = String(player.id);
           nextAttendance[playerId] = {
             ...(nextAttendance[playerId] || {}),
@@ -441,7 +447,7 @@ export default function AttendanceRegister({ players = [], sessions = [], setSes
                   <div className="attendance-register-days">
                     {visibleSessions.map((session) => {
                       const status = getSessionStatus(player, session);
-                      const transferred = hasPlayerTransferred(player, session.date);
+                      const rosterLabel = getAttendanceRosterLabel(player, session, t);
                       const meta = STATUS_META[status] || STATUS_META.Presente;
                       const isReadOnlyMatch = session.isMatch && !session.isFriendly;
                       const pending = !isReadOnlyMatch && (status === TRAINING_ATTENDANCE_PENDING ||
@@ -449,7 +455,7 @@ export default function AttendanceRegister({ players = [], sessions = [], setSes
                       return (
                         <label key={session.id} className="attendance-register-day">
                           <span>{formatShortDate(session.date)}</span>
-                          {isReadOnlyMatch || transferred ? <span style={{ color: meta.color }}>{transferred ? t("pages.playerDetail.profile.transferred") : t("pages.attendanceRegister.status." + status)}</span> : <select
+                          {isReadOnlyMatch || rosterLabel ? <span style={{ color: rosterLabel ? "#94a3b8" : meta.color }}>{rosterLabel || t("pages.attendanceRegister.status." + status)}</span> : <select
                             value={pending ? TRAINING_ATTENDANCE_PENDING : status}
                             disabled={!canManage}
                             aria-label={t("dailyUi.statusFor", { name: getPlayerName(player), date: formatShortDate(session.date), status: t("pages.attendanceRegister.status." + (pending ? TRAINING_ATTENDANCE_PENDING : status)) })}
@@ -542,7 +548,7 @@ export default function AttendanceRegister({ players = [], sessions = [], setSes
                       const playerId = String(player.id);
                       const entry = session.attendance?.[playerId] || {};
                       const status = getSessionStatus(player, session);
-                      const transferred = hasPlayerTransferred(player, session.date);
+                      const rosterLabel = getAttendanceRosterLabel(player, session, t);
                       const meta = STATUS_META[status] || STATUS_META.Presente;
                       const isReadOnlyMatch = session.isMatch && !session.isFriendly;
                       const pending = !isReadOnlyMatch && (status === TRAINING_ATTENDANCE_PENDING ||
@@ -557,17 +563,17 @@ export default function AttendanceRegister({ players = [], sessions = [], setSes
                             <button
                               type="button"
                               onClick={() => cycleStatus(session, player)}
-                              disabled={!canManage || isReadOnlyMatch || transferred}
+                              disabled={!canManage || isReadOnlyMatch || Boolean(rosterLabel)}
                               style={{
                                 ...ar.statusCell,
-                                color: meta.color,
-                                background: meta.bg,
-                                borderColor: meta.border,
-                                cursor: isReadOnlyMatch ? "default" : "pointer",
+                                color: rosterLabel ? "#94a3b8" : meta.color,
+                                background: rosterLabel ? "transparent" : meta.bg,
+                                borderColor: rosterLabel ? "transparent" : meta.border,
+                                cursor: isReadOnlyMatch || rosterLabel ? "default" : "pointer",
                               }}
-                              title={pending ? t("dailyUi.pending") : isReadOnlyMatch ? t("pages.attendanceRegister.editInConvocation") : t("pages.attendanceRegister.cycleStatus")}
+                              title={rosterLabel || (pending ? t("dailyUi.pending") : isReadOnlyMatch ? t("pages.attendanceRegister.editInConvocation") : t("pages.attendanceRegister.cycleStatus"))}
                             >
-                              {transferred ? "—" : pending ? "?" : meta.code}
+                              {rosterLabel ? "—" : pending ? "?" : meta.code}
                             </button>
                             {showRpe && (
                               <input

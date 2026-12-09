@@ -27,7 +27,7 @@ import { useAreaPermission } from "../components/auth/permissionContext";
 
 import { uploadTeamAttachment } from "../services/attachments";
 import { styles } from "../styles/index.js";
-import { createId, formatDate, getPlayerUnavailabilityOnDate, hasPlayerTransferred, localDateString, normalizeAppSettings, RPE_BY_MATCH_DAY, TRAINING_BLOCKS, getBlockFromCategory } from "../utils/helpers";
+import { createId, formatDate, getPlayerUnavailabilityOnDate, isPlayerEligibleForTraining, localDateString, normalizeAppSettings, RPE_BY_MATCH_DAY, TRAINING_BLOCKS, getBlockFromCategory } from "../utils/helpers";
 import { emptyExercise } from "../data/initialData";
 import { useTranslation } from "../i18n";
 import { sendTeamNotification } from "../services/notifications";
@@ -1209,7 +1209,7 @@ function getSessionAvailability(players, date, _availabilityRecords = [], sessio
   const available = [];
   const unavailable = [];
 
-  const sessionPlayers = players.filter((player) => !hasPlayerTransferred(player, date));
+  const sessionPlayers = players.filter((player) => isPlayerEligibleForTraining(player, date));
   sessionPlayers.forEach((player) => {
     const isJun = (player.gruppo || "prima") === "juniores";
     // Se il coach ha esplicitamente marcato "Presente" nel registro seduta, il giocatore è sempre disponibile

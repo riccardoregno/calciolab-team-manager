@@ -7,7 +7,7 @@ import ConfirmDialog from "../components/ui/ConfirmDialog";
 import Button from "../components/ui/Button";
 import PageHeader from "../components/ui/PageHeader";
 import { useAreaPermission } from "../components/auth/permissionContext";
-import { canConfirmUnrecordedTrainingPresence, confirmUnrecordedTrainingPresences, formatDate, getRecordedTrainingStatus, getTrainingConfirmationStatus, hasPlayerTransferred, isFriendlyMatch, isTrainingParticipation, parseRecordedMinutes, TRAINING_ATTENDANCE_PENDING } from "../utils/helpers";
+import { canConfirmUnrecordedTrainingPresence, confirmUnrecordedTrainingPresences, formatDate, getRecordedTrainingStatus, getTrainingConfirmationStatus, isPlayerEligibleForTraining, isFriendlyMatch, isTrainingParticipation, parseRecordedMinutes, TRAINING_ATTENDANCE_PENDING } from "../utils/helpers";
 import { hasTrainingEnded, getTrainingDuration } from "../utils/trainingArchive";
 import { getAgendaDateKey, getAgendaEventTime } from '../utils/coachAgenda';
 import { getAttendanceWorklistPlayers, filterAttendancePlayers } from '../utils/attendanceWorklist';
@@ -81,7 +81,7 @@ export default function SessionAttendance({ players = [], sessions = [], setSess
   const session = auditSession || trainingSession || getFriendlySession(friendlyMatch);
   const updateEvents = session?.isFriendlyMatch ? setMatches : setSessions;
   const attendance = session?.attendance || {};
-  const sessionPlayers = players.filter((player) => !hasPlayerTransferred(player, session?.date));
+  const sessionPlayers = players.filter((player) => isPlayerEligibleForTraining(player, session?.date));
   const firstTeamPlayers = sessionPlayers.filter((player) => String(player.gruppo || "prima").trim().toLowerCase() === "prima");
   const ended = session && hasTrainingEnded(session);
   const attendanceStatus = (player) => ended ? getTrainingConfirmationStatus(player, session) : getRecordedTrainingStatus(player, session);

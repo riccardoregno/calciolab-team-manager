@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { getMatchCompletionTasks } from "../src/utils/matchCompletion.js";
 import { buildMatchScope, buildStatisticsEvents } from "../src/utils/matchScope.js";
-import { confirmUnrecordedTrainingPresences, getCompletedTrainingEvents, getPlayerUnavailabilityOnDate, getRecordedTrainingStatus, hasPlayerTransferred, formatTrainingAttendance, getTrainingSessionStatus, parseRecordedMinutes, resolveMatchMinutes, getTrainingAttendanceSummary, getGoalkeeperGoalsConceded, getPlayerMatchEntries, getPlayerMatchTotals, getPlayerSummary, isGoalkeeper } from "../src/utils/helpers.js";
+import { confirmUnrecordedTrainingPresences, getCompletedTrainingEvents, getPlayerUnavailabilityOnDate, getRecordedTrainingStatus, hasPlayerTransferred, formatTrainingAttendance, getTrainingSessionStatus, parseRecordedMinutes, resolveMatchMinutes, getTrainingAttendanceSummary, getGoalkeeperGoalsConceded, getPlayerMatchEntries, getPlayerMatchTotals, getPlayerSeasonSeries, getPlayerSummary, isGoalkeeper } from "../src/utils/helpers.js";
 
 const keeper = { id: "gk", role: "Portiere" };
 const reserve = { id: "reserve", position: "GK" };
@@ -98,6 +98,34 @@ assert.equal(attendanceTotals.pendingTrainings, 0);
 assert.equal(attendanceTotals.trainingPct, 100);
 const pendingSession = { date: "2020-01-02", completed: true, attendance: { forward: { status: "Da confermare" } } };
 const unrecordedSession = { date: "2020-01-03", completed: true };
+const beforeArrivals = { date: "2026-11-26", type: "Allenamento", attendance: { [striker.id]: { status: "Presente", rpe: 9 } } };
+const firstArrivalSession = { date: "2026-12-01", type: "Allenamento", attendance: { [striker.id]: { status: "Presente", rpe: 5 } } };
+const betweenArrivals = { date: "2026-12-03", type: "Allenamento", attendance: { [striker.id]: { status: "Assente" } } };
+const secondArrivalSession = { date: "2026-12-08", type: "Allenamento", attendance: {} };
+const arrivalSessions = [beforeArrivals, firstArrivalSession, betweenArrivals, secondArrivalSession];
+const firstArrival = { ...striker, rosterEntryDate: firstArrivalSession.date };
+const secondArrival = { ...striker, rosterEntryDate: secondArrivalSession.date };
+
+for (const requireConfirmedPresence of [false, true]) {
+  const options = { requireConfirmedPresence };
+  const first = getTrainingAttendanceSummary(firstArrival, arrivalSessions, options);
+  assert.deepEqual([first.trainingPresences, first.absences, first.totalTrainings, first.trainingPct], [2, 1, 3, 67]);
+  const second = getTrainingAttendanceSummary(secondArrival, arrivalSessions, options);
+  assert.deepEqual([second.trainingPresences, second.absences, second.totalTrainings, second.trainingPct], [1, 0, 1, 100]);
+}
+
+assert.equal(getTrainingSessionStatus(firstArrival, beforeArrivals), null, "Old recorded attendance is also outside the squad period");
+assert.equal(getTrainingSessionStatus(firstArrival, firstArrivalSession), "Presente", "The date of entry is included");
+assert.equal(getTrainingAttendanceSummary(striker, arrivalSessions).totalTrainings, 4, "Profiles without an entry date keep their attendance history");
+const oldPending = { ...beforeArrivals, attendance: {} };
+assert.equal(confirmUnrecordedTrainingPresences(oldPending, [firstArrival]), oldPending);
+assert.deepEqual(getPlayerSeasonSeries(firstArrival, { sessions: arrivalSessions }).events.map(({ date }) => date), ["2026-12-01", "2026-12-03"]);
+assert.equal(getPlayerSummary(firstArrival, { sessions: [{
+  ...beforeArrivals,
+  date: "2026-06-01",
+  duration: 90,
+}] }).stats.load, 0, "Training load excludes recorded sessions before the player joined");
+
 const transferredPlayer = { ...striker, transferDate: '2026-06-02' };
 const beforeTransfer = { date: '2026-06-01', attendance: { [striker.id]: { status: 'Presente' } } };
 const onTransfer = { ...beforeTransfer, date: '2026-06-02' };

@@ -449,6 +449,7 @@ function Players({ players, setPlayers, sessions = [], matches = [], loading = f
       role:        form.role        || "",
       email:       form.email       || "",
       birthDate:   form.birthDate   || "",
+      rosterEntryDate: form.rosterEntryDate || "",
       shirtNumber: "",
       status:      form.status      || "Disponibile",
       gruppo:      form.gruppo      || "prima",
@@ -969,6 +970,16 @@ function Players({ players, setPlayers, sessions = [], matches = [], loading = f
               }
               style={styles.input}
             />
+
+            <label style={{ display: "grid", gap: 6 }}>
+              <span>{t("pages.playerDetail.profile.rosterEntryDate")}</span>
+              <input
+                type="date"
+                value={form.rosterEntryDate || ""}
+                onChange={(event) => setForm((previous) => ({ ...previous, rosterEntryDate: event.target.value }))}
+                style={styles.input}
+              />
+            </label>
 
             <select
               value={form.status}

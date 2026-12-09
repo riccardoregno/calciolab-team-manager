@@ -9,7 +9,7 @@ import { hasTrainingEnded } from "../../utils/trainingArchive";
 import { getRosterComparisonGroups } from "../../utils/rosterComparison";
 import { buildWeeklyRosterCsv } from "../../utils/weeklyRosterCsv";
 import { withRosterContext } from '../../utils/rosterNavigation';
-import { comparePlayersByName, isTrainingStatsEvent, getPlayerMatchEntries, getTrainingConfirmationStatus, getTrainingAttendanceSummary, hasPlayerTransferred, isTrainingParticipation, localDateString, parseMatchResult, TRAINING_ATTENDANCE_PENDING } from "../../utils/helpers";
+import { comparePlayersByName, isTrainingStatsEvent, getPlayerMatchEntries, getTrainingConfirmationStatus, getTrainingAttendanceSummary, hasPlayerTransferred, isPlayerEligibleForTraining, isTrainingParticipation, localDateString, parseMatchResult, TRAINING_ATTENDANCE_PENDING } from "../../utils/helpers";
 
 function moveDate(date, days) {
   const shifted = new Date(date + "T12:00:00");
@@ -143,7 +143,7 @@ export default function WeeklyRoster({ events, players, rows, loading, statsErro
   const { sessions, matches } = getPeriodEvents(events, periodStart, end, now);
 
   const rosterRows = [...players].sort(comparePlayersByName).map((player) => {
-    const playerSessions = sessions.filter((event) => !hasPlayerTransferred(player, event.date));
+    const playerSessions = sessions.filter((event) => isPlayerEligibleForTraining(player, event.date));
     const statuses = playerSessions.map((event) => getTrainingConfirmationStatus(player, event));
     const pendingSessions = playerSessions.filter((_, index) => statuses[index] === TRAINING_ATTENDANCE_PENDING);
     const trainingPresences = statuses.filter(isTrainingParticipation).length;

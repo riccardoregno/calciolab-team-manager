@@ -12,7 +12,7 @@ import EmptyState from "../components/ui/EmptyState";
 import { SkeletonList } from "../components/ui/Skeleton";
 
 import MatchScopeFilters from "../components/statistics/MatchScopeFilters";
-import { getPlayerMatchEntries, getPlayerMatchTotals, formatDate, getCompletedTrainingEvents, getTrainingAttendanceSummary, getTrainingSessionStatus, hasPlayerTransferred, formatTrainingAttendance, getRecordedTrainingMinutes, isTrainingParticipation, isTrainingStatsEvent, localDateString, parseMatchResult } from "../utils/helpers";
+import { getPlayerMatchEntries, getPlayerMatchTotals, formatDate, getCompletedTrainingEvents, getTrainingAttendanceSummary, getTrainingSessionStatus, hasPlayerTransferred, isPlayerEligibleForTraining, formatTrainingAttendance, getRecordedTrainingMinutes, isTrainingParticipation, isTrainingStatsEvent, localDateString, parseMatchResult } from "../utils/helpers";
 import { styles } from "../styles/index.js";
 import { loadPlayerMatchesForPeriod, loadMatchStatsMatrix } from "../services/playerProfile";
 import { useTranslation } from "../i18n";
@@ -1689,7 +1689,7 @@ function getPlayerHistory(events, player, playerMatchesDB = [], roster = []) {
           rating: matchData.rating,
         };
       } else {
-        if (!isTrainingStatsEvent(event) || hasPlayerTransferred(player, event.date)) return null;
+        if (!isTrainingStatsEvent(event) || !isPlayerEligibleForTraining(player, event.date)) return null;
         const data = event.attendance?.[player.id] || {};
         const status = getTrainingSessionStatus(player, event);
         const present = isTrainingParticipation(status);

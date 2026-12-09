@@ -382,6 +382,14 @@ export function PlayerProfileTab({
           editing={editing}
           onChange={(v) => onFieldChange?.("birthDate", v)}
         />
+        <Field
+          label={t("pages.playerDetail.profile.rosterEntryDate")}
+          type="date"
+          value={form.rosterEntryDate}
+          displayValue={form.rosterEntryDate ? formatDate(form.rosterEntryDate) : "—"}
+          editing={editing}
+          onChange={(v) => onFieldChange?.("rosterEntryDate", v)}
+        />
       </div>
 
       {/* Ruoli secondari — occupa tutta la larghezza */}

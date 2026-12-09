@@ -1652,6 +1652,8 @@ export const en = {
       profile: {
         transferred: "Transferred",
         transferDate: "Transfer date",
+        rosterEntryDate: "Date joined squad",
+        beforeRosterEntry: "Before joining the squad",
         transferHelp: "From this date the player is unavailable. Leave blank if they are still in the squad.",
         title:           "Personal data",
         subtitle:        "Basic player information",

@@ -1645,6 +1645,8 @@ export const it = {
       profile: {
         transferred: "Trasferito",
         transferDate: "Data di trasferimento",
+        rosterEntryDate: "Data di ingresso in rosa",
+        beforeRosterEntry: "Prima dell’ingresso in rosa",
         transferHelp: "Dal giorno indicato il giocatore esce dai disponibili. Lascia vuoto se fa ancora parte della rosa.",
         title:           "Dati anagrafici",
         subtitle:        "Informazioni base del giocatore",

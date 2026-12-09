@@ -1549,8 +1549,14 @@ export function getRecordedTrainingStatus(player, event) {
   return ATTENDANCE_STATUSES.has(status) ? status : null;
 }
 
+export function isPlayerEligibleForTraining(player, date) {
+  const entryDate = normalizeStatsDate(player?.rosterEntryDate);
+  const sessionDate = normalizeStatsDate(date);
+  return (!entryDate || !sessionDate || sessionDate >= entryDate) && !hasPlayerTransferred(player, date);
+}
+
 export function getTrainingSessionStatus(player, event) {
-  if (hasPlayerTransferred(player, event.date)) return null;
+  if (!isPlayerEligibleForTraining(player, event.date)) return null;
   return getRecordedTrainingStatus(player, event) ?? getTrainingDefaultStatus(player, normalizeStatsDate(event.date));
 }
 
@@ -1561,7 +1567,7 @@ export function getTrainingConfirmationStatus(player, event) {
 }
 
 export function canConfirmUnrecordedTrainingPresence(player, event) {
-  return !hasPlayerTransferred(player,event.date) && getRecordedTrainingStatus(player, event) === null &&
+  return isPlayerEligibleForTraining(player, event.date) && getRecordedTrainingStatus(player, event) === null &&
     getTrainingDefaultStatus(player,normalizeStatsDate(event.date)) === 'Presente';
 }
 
@@ -1580,7 +1586,7 @@ export function confirmUnrecordedTrainingPresences(event, players) {
 export function getTrainingAttendanceSummary(player, completedEvents, { requireConfirmedPresence = false } = {}) {
   let trainingPresences = 0, absences = 0, injuries = 0, pendingTrainings = 0, totalTrainings = 0;
   for (const event of completedEvents) {
-    if (hasPlayerTransferred(player, event.date)) continue;
+    if (!isPlayerEligibleForTraining(player, event.date)) continue;
     totalTrainings++;
     const status = requireConfirmedPresence
       ? getTrainingConfirmationStatus(player, event)
@@ -1925,6 +1931,7 @@ export function getPlayerSeasonSeries(player, { sessions = [], matches = [], phy
   }
 
   const sessionEvents = sessions
+    .filter((session) => isPlayerEligibleForTraining(player, session.date))
     .map((session) => {
       const data = session.attendance?.[player.id];
       if(!data) return null;
@@ -1977,7 +1984,9 @@ export function getPlayerSummary(player, { sessions = [], matches = [], physical
   // allenamenti futuri già marcati di default.
   const todayStr = localDateString();
   const leagueMatches = matches.filter(isLeagueStatsMatch);
-  const events = [...sessions, ...leagueMatches].filter((event) => event.date && event.date <= todayStr && !hasPlayerTransferred(player, event.date));
+  const pastPlayerSessions = sessions.filter((event) =>
+    event.type !== "Partita" && event.date && event.date <= todayStr && isPlayerEligibleForTraining(player, event.date)
+  );
   const matchEntries = getPlayerMatchEntries(player, leagueMatches, playerMatchesDB)
     .map(({ event, data }) => ({ event, data: {
       ...data,
@@ -1987,7 +1996,7 @@ export function getPlayerSummary(player, { sessions = [], matches = [], physical
     } }));
   const matchTotals = getPlayerMatchTotals(player, leagueMatches, playerMatchesDB, players);
   const playerEvents = [
-    ...events.filter((event) => event.type !== "Partita")
+    ...pastPlayerSessions
       .map((event) => ({ event, data: event.attendance?.[player.id] }))
       .filter(({ data }) => data)
       .map(({ event, data }) => ({ event, data: { ...data,

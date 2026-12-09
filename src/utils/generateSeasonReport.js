@@ -1,7 +1,7 @@
 import { jsPDF } from "jspdf";
 import { autoTable } from "jspdf-autotable";
 import { loadBrandingAssets } from "./pdfBranding";
-import { getPlayerMatchTotals, getSeasonRecord, isLeagueStatsMatch, parseMatchResult } from "./helpers";
+import { getPlayerMatchTotals, getSeasonRecord, isLeagueStatsMatch, isPlayerEligibleForTraining, parseMatchResult } from "./helpers";
 
 // ─── Palette ────────────────────────────────────────────────────────────────
 const C = {
@@ -259,13 +259,12 @@ export async function generateSeasonReport({
   const presenceRows = [...players]
     .sort((a, b) => (a.name || "").localeCompare(b.name || ""))
     .map((p) => {
-      const present = sessionsWithAttendance.filter(
-        (s) => s.attendance?.[p.id]?.status === "Presente"
-      ).length;
-      const absent = sessionsWithAttendance.filter(
-        (s) => s.attendance?.[p.id]?.status === "Assente"
-      ).length;
-      const total = sessionsWithAttendance.filter((s) => s.attendance?.[p.id]).length;
+      const recorded = sessionsWithAttendance.filter((session) =>
+        session.attendance?.[p.id] && isPlayerEligibleForTraining(p, session.date)
+      );
+      const present = recorded.filter((session) => session.attendance[p.id].status === "Presente").length;
+      const absent = recorded.filter((session) => session.attendance[p.id].status === "Assente").length;
+      const total = recorded.length;
       return [
         p.name || "—",
         p.role || "—",
