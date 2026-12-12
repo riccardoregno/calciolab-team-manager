@@ -2,7 +2,7 @@ import { AlertCircle, CloudCheck, CloudUpload, HardDrive, LoaderCircle } from "l
 import { useTranslation } from "../../i18n";
 import { getSaveStatus } from "../../utils/saveStatus";
 
-export default function SaveStatus({ loading, source, error, localError, saving, refreshing, lastSyncedAt, onRetry, onRetryLocal, hasAttendanceConflict = false, onReviewConflicts, sticky = false }) {
+export default function SaveStatus({ loading, source, error, localError, saving, refreshing, lastSyncedAt, onRetry, onRetryLocal, hasAttendanceConflict = false, onReviewConflicts, sticky = false, stableGeometry = false }) {
   const { t, language } = useTranslation();
   const baseStatus = getSaveStatus({ loading, source, error, localError, saving, refreshing });
   const status = hasAttendanceConflict && ['retry','pending'].includes(baseStatus) ? 'conflict' : baseStatus;
@@ -14,10 +14,10 @@ export default function SaveStatus({ loading, source, error, localError, saving,
   const timestamp = lastSyncedAt && !Number.isNaN(new Date(lastSyncedAt).getTime())
     ? new Date(lastSyncedAt).toLocaleTimeString(language === "en" ? "en-GB" : "it-IT", { hour: "2-digit", minute: "2-digit" }) : null;
   return (
-    <div className={"save-status" + (sticky ? " attendance-save-status" : "")} data-save-status={status}>
+    <div className={"save-status" + (sticky ? " attendance-save-status" : "") + (stableGeometry ? " match-edit-save-status" : "")} data-save-status={status}>
       <div role="status" aria-live="polite" aria-atomic="true" style={{ display: "flex", alignItems: "center", gap: 9, minWidth: 0, color: tone }}>
         <Icon size={17} aria-hidden="true" className={status === "saving" || status === "loading" ? "save-status-spinner" : undefined} style={{ flexShrink: 0 }} />
-        <span className="save-status-copy"><strong style={{ fontSize: 12 }}>{t(`saveStatus.${status}`)}</strong>
+        <span className="save-status-copy"><strong title={stableGeometry ? t(`saveStatus.${status}`) : undefined} style={{ fontSize: 12 }}>{t(`saveStatus.${status}`)}</strong>
           {showLocalRetry && <small className="save-status-time">{t("saveStatus.localDetails." + localError)}</small>}
           {status === "online" && timestamp && <small className="save-status-time">{t("saveStatus.lastSaved", { time: timestamp })}</small>}
         </span>

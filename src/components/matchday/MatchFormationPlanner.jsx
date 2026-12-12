@@ -153,7 +153,6 @@ export default function MatchFormationPlanner({
     lineup
   );
   const assignedIds = new Set(Object.values(activePlan.slots || {}).map(String).filter(Boolean));
-  const availablePlayers = calledPlayers.filter((player) => !assignedIds.has(String(player.id)));
   const captain = playerMap.get(String(lineup.captainId || ""));
   const viceCaptain = playerMap.get(String(lineup.viceCaptainId || ""));
   const isAwayMatch = match?.location === "Trasferta";
@@ -501,7 +500,10 @@ export default function MatchFormationPlanner({
             ))}
           </div>
           <div style={plannerStyles.playerGrid}>
-            {availablePlayers.map((player) => {
+            {/* Keep each player in place after assignment so the focused row and scroll anchor survive. */}
+            {calledPlayers.map((player) => {
+              const assigned = assignedIds.has(String(player.id));
+              const canAssign = selectedSlot != null && !assigned;
               const role = getRoleTag(player.role);
               const shirtNumber = getShirtNumber(player, lineup);
               const marker = shirtNumber ? `#${shirtNumber}` : role || "-";
@@ -509,20 +511,22 @@ export default function MatchFormationPlanner({
                 <div key={player.id} style={plannerStyles.playerChip}>
                   <button
                     type="button"
-                    onClick={() => assignPlayer(player.id)}
-                    disabled={selectedSlot == null}
+                    onClick={() => { if (canAssign) assignPlayer(player.id); }}
+                    aria-disabled={!canAssign}
                     style={{
                       ...plannerStyles.playerButton,
-                      opacity: selectedSlot == null ? 0.55 : 1,
+                      opacity: canAssign ? 1 : 0.55,
                     }}
                   >
                     <span style={{ ...plannerStyles.roleBadge, color: ROLE_COLORS[role] || "#94a3b8" }}>{marker}</span>
                     {playerName(player)}
+                    <span role="img" aria-label="In campo" style={{ flexShrink: 0, visibility: assigned ? "visible" : "hidden" }}>✓</span>
                   </button>
                   <button
                     type="button"
-                    onClick={() => removeCalledPlayer(player.id)}
-                    style={plannerStyles.removeBenchButton}
+                    aria-disabled={assigned}
+                    onClick={() => { if (!assigned) removeCalledPlayer(player.id); }}
+                    style={{ ...plannerStyles.removeBenchButton, visibility: assigned ? "hidden" : "visible" }}
                     aria-label={`Rimuovi ${playerName(player)} dalla panchina`}
                     title="Rimuovi dalla panchina"
                   >
@@ -531,8 +535,8 @@ export default function MatchFormationPlanner({
                 </div>
               );
             })}
-            {!availablePlayers.length && (
-              <p style={plannerStyles.empty}>Tutti i convocati sono gia' assegnati in questo tempo.</p>
+            {!calledPlayers.length && (
+              <p style={plannerStyles.empty}>Nessun convocato disponibile.</p>
             )}
           </div>
           <textarea

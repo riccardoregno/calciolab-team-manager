@@ -22,6 +22,7 @@ export const PLAYER_ROLES = [
   { value: "Esterno Sinistro",      group: "Centrocampisti" },
   { value: "Esterno",               group: "Centrocampisti" },
   { value: "Trequartista",          group: "Centrocampisti" },
+  { value: "Attaccante",           group: "Attaccanti" },
   { value: "Ala Destra",            group: "Attaccanti" },
   { value: "Ala Sinistra",          group: "Attaccanti" },
   { value: "Ala",                   group: "Attaccanti" },

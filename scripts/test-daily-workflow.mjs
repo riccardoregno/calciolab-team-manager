@@ -1,3 +1,4 @@
+import "./test-convocation-roles.mjs";
 import assert from "node:assert/strict";
 import { getRosterReturnPath, getRosterWeekPath, getRegisterReturnPath, getRegisterRosterPath, withRosterContext } from "../src/utils/rosterNavigation.js";
 import { buildCoachTasks } from "../src/utils/coachTasks.js";

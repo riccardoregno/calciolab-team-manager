@@ -38,6 +38,7 @@ try {
   assert.match(tacticalEditor, /<input type="checkbox" checked=""\/>Mediano di schermo/);
   assert.match(tacticalEditor, /<input type="checkbox" checked=""\/>Regista basso/);
   assert.match(tacticalEditor, /<input type="checkbox"\/>Falso nove/);
+  assert.match(tacticalEditor, /<optgroup label="Attaccanti"><option value="Attaccante">Attaccante<\/option>/);
   const tacticalProfile = renderProfile({ player: { ...profilePlayer, tacticalRoles } });
   assert.match(tacticalProfile, /<li>Mediano di schermo<\/li><li>Regista basso<\/li>/);
   assert.doesNotMatch(tacticalProfile, /type="checkbox"/);

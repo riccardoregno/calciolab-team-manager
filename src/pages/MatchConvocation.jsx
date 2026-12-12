@@ -8,6 +8,7 @@ import PageHeader from "../components/ui/PageHeader";
 import MatchTabBar from "../components/match/MatchTabBar";
 import { useAreaPermission } from "../components/auth/permissionContext";
 import { formatDate, getLineup, hasPlayerTransferred, normalizeAppSettings } from "../utils/helpers";
+import { getConvocationRole } from "../utils/convocationRoles.js";
 import { useTranslation } from "../i18n";
 import { createRsvpLink, fetchMatchRsvps, sendMatchConvocationEmail } from "../services/rsvp";
 import { useIsMobile } from "../hooks/useIsMobile";
@@ -36,7 +37,7 @@ const ROLE_I18N_KEY = {
 function groupByRole(players) {
   const groups = {};
   players.forEach((p) => {
-    const role = ROLE_ORDER.includes(p.role) ? p.role : "Altro";
+    const role = getConvocationRole(p.role);
     if (!groups[role]) groups[role] = [];
     groups[role].push(p);
   });
@@ -632,7 +633,7 @@ export default function MatchConvocation({ teamId, players = [], matches = [], s
   })();
   const convocatiByRole = groupByRole(convocati);
   const selectedRoleCounts = ROLE_ORDER.reduce((acc, role) => {
-    acc[role] = convocati.filter((player) => player.role === role).length;
+    acc[role] = convocatiByRole[role]?.length || 0;
     return acc;
   }, {});
   const sheetVenue = matchVenue || match.location;

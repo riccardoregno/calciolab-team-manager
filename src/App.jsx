@@ -141,7 +141,7 @@ function Blank() { return null; }
 
 function RouteSaveStatus(props) {
   const { pathname } = useLocation();
-  return <SaveStatus {...props} sticky={pathname === "/attendance-register" || pathname.startsWith("/session-attendance/") || pathname.startsWith('/post-match')} />;
+  return <SaveStatus {...props} stableGeometry={/^\/match-(?:convocation|day|completion)(?:\/|$)/.test(pathname)} sticky={pathname === "/attendance-register" || pathname.startsWith("/session-attendance/") || pathname.startsWith('/post-match')} />;
 }
 
 function SeasonPermission({ readOnly, children }) {

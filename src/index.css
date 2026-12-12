@@ -132,6 +132,27 @@ textarea:focus-visible {
 .save-status-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .save-status-copy small { display: block; }
 .save-status-retry { min-height: 36px; padding: 6px 12px; border-radius: 8px; color: #bfdbfe; border: 1px solid rgba(96,165,250,.25); background: rgba(59,130,246,.1); cursor: pointer; font-size: 12px; font-weight: 700; }
+/* Picking a player autosaves. Keep normal sync states the same height on the match-editing screens. */
+.match-edit-save-status:not([data-save-status="localError"]):not([data-save-status="conflict"]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: 58px;
+}
+.match-edit-save-status:not([data-save-status="localError"]):not([data-save-status="conflict"]) .save-status-copy {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.25;
+}
+.match-edit-save-status:not([data-save-status="localError"]):not([data-save-status="conflict"]) .save-status-copy small {
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.match-edit-save-status:not([data-save-status="localError"]):not([data-save-status="conflict"]) .save-status-retry {
+  white-space: nowrap;
+}
 .save-status-spinner { animation: save-status-spin 1.5s linear infinite; }
 .coach-action-task { width: 100%; min-height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; padding: 12px; border: 1px solid rgba(148,163,184,.13); border-radius: 10px; background: rgba(255,255,255,.025); color: #e2e8f0; cursor: pointer; }
 .coach-action-task strong { display: block; font-size: 13px; }
