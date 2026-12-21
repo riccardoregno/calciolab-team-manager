@@ -1,3 +1,4 @@
+import { isWithdrawnFixture } from "./matchWithdrawal.js";
 import { getAgendaDateKey } from "./coachAgenda.js";
 import { isFriendlyMatch, isLeagueStatsMatch } from "./helpers.js";
 
@@ -35,10 +36,10 @@ export function buildMatchScope(matches, selection, currentSeason) {
   ];
   const competition = competitions.some(({ value }) => value === selection.competition)
     ? selection.competition : competitions[1]?.value === "league" ? "league" : "all";
-  const scopedMatches = seasonMatches.filter((match) =>
+  const fixtures = seasonMatches.filter((match) =>
     competition === "all" || (competition === "league" ? isLeagueStatsMatch(match) : "name:" + competitionName(match) === competition)
   );
-  return { seasons, season, competitions, competition, matches: scopedMatches };
+  return { seasons, season, competitions, competition, fixtures, matches: fixtures.filter((match) => !isWithdrawnFixture(match)) };
 }
 
 export function buildStatisticsEvents(sessions, matches, scope) {
@@ -46,8 +47,8 @@ export function buildStatisticsEvents(sessions, matches, scope) {
   const scopedMatchIds = new Set(scope.matches.map((match) => String(match.id)));
   return [
     ...sessions.filter(inSeason),
-    ...scope.matches,
-    ...matches.filter((match) => inSeason(match) && isFriendlyMatch(match) && !scopedMatchIds.has(String(match.id)))
+    ...scope.matches.filter((match) => !isWithdrawnFixture(match)),
+    ...matches.filter((match) => !isWithdrawnFixture(match) && inSeason(match) && isFriendlyMatch(match) && !scopedMatchIds.has(String(match.id)))
       .map((match) => ({ ...match, attendanceOnly: true })),
   ];
 }

@@ -25,6 +25,7 @@ import { useTeamMatchRows } from "../hooks/useTeamMatchRows";
 import { emptyDraft, getMatchDraftKey, readDraft } from "../utils/matchCompletionDraft";
 import { getMatchCompletionTasks } from "../utils/matchCompletion";
 import MatchScopeFilters from "../components/statistics/MatchScopeFilters";
+import { inheritOpponentWithdrawal, isWithdrawnFixture, markOpponentWithdrawn, withdrawalKey } from "../utils/matchWithdrawal.js";
 import { buildHomeAwayScorePayload, isValidMatchScore } from "../utils/matchScore";
 
 const MATCH_MODAL_QUERY = "match";
@@ -95,18 +96,19 @@ function Matches({ matches, matchScope, setMatches, players = [], appSettings = 
   const [importPreview, setImportPreview] = useState(null);
   const savingRef = useRef(false);
   const importFileRef = useRef(null);
-  const scopedMatches = matchScope?.matches ?? matches;
+  const scopedMatches = matchScope?.fixtures ?? matchScope?.matches ?? matches;
+  const validFixtures = useMemo(() => scopedMatches.filter((match) => !isWithdrawnFixture(match)), [scopedMatches]);
   const sortedMatches = useMemo(
     () => [...scopedMatches].sort((a, b) => compareMatchesByEncounterOrder(a, b, localDateString())),
     [scopedMatches]
   );
   const focusMatch = useMemo(
-    () => getFocusMatch(scopedMatches, localDateString()),
-    [scopedMatches]
+    () => getFocusMatch(validFixtures, localDateString()),
+    [validFixtures]
   );
   const playedMatchIds = useMemo(
-    () => new Set(scopedMatches.filter((match) => parseMatchResult(match.result, match)).map((match) => String(match.id))),
-    [scopedMatches]
+    () => new Set(validFixtures.filter((match) => parseMatchResult(match.result, match)).map((match) => String(match.id))),
+    [validFixtures]
   );
   const searching = Boolean(matchSearch.trim());
   const searchedMatches = useMemo(() => searchNavigationItems(sortedMatches, matchSearch, (match) =>
@@ -114,14 +116,14 @@ function Matches({ matches, matchScope, setMatches, players = [], appSettings = 
   ), [sortedMatches, matchSearch]);
   const archiveMatches = searchedMatches.filter((match) => searching || String(match.id) !== String(focusMatch?.id));
   const completionTasks = useMemo(() => getMatchCompletionTasks({
-    matches: searchedMatches, players, rows: matchRows.rows,
+    matches: searchedMatches.filter((match) => !isWithdrawnFixture(match)), players, rows: matchRows.rows,
     canCheckMinutes: !matchRows.unavailable && !matchRows.error,
   }), [searchedMatches, players, matchRows.rows, matchRows.unavailable, matchRows.error]);
 
   const tasksByMatch = new Map(completionTasks.map((task) => [task.match.id, task]));
   const draftMatches = [];
   for (const match of searchedMatches) {
-    if (!canManage || readDraft(getMatchDraftKey(teamId, match.id)) === emptyDraft) continue;
+    if (!canManage || isWithdrawnFixture(match) || readDraft(getMatchDraftKey(teamId, match.id)) === emptyDraft) continue;
     draftMatches.push({ ...tasksByMatch.get(match.id), match, hasDraft: true });
     tasksByMatch.delete(match.id);
   }
@@ -135,7 +137,7 @@ function Matches({ matches, matchScope, setMatches, players = [], appSettings = 
   }
   const visibleMatches = archiveMatches.filter((match) => {
     const played = playedMatchIds.has(String(match.id));
-    return matchView === "played" ? played : matchView === "upcoming" ? !played : true;
+    return matchView === "played" ? played : matchView === "upcoming" ? !played && !isWithdrawnFixture(match) : true;
   });
 
   function openResultEdit(match) {
@@ -280,7 +282,7 @@ function Matches({ matches, matchScope, setMatches, players = [], appSettings = 
         });
       }
     } else {
-      setMatches((prevMatches) => [...prevMatches, payload]);
+      setMatches((prevMatches) => [...prevMatches, inheritOpponentWithdrawal(prevMatches, payload, seasonBounds?.id)]);
     }
 
     clearMatchDraft(editingId || "new", draftPrefix);
@@ -371,7 +373,7 @@ function Matches({ matches, matchScope, setMatches, players = [], appSettings = 
   function confirmCalendarImport() {
     if (!canManage) return;
     const newMatches = importPreview?.newMatches || [];
-    setMatches((prevMatches) => [...prevMatches, ...newMatches].sort(sortMatchesByDate));
+    setMatches((prevMatches) => [...prevMatches, ...newMatches.map((match) => inheritOpponentWithdrawal(prevMatches, match, seasonBounds?.id))].sort(sortMatchesByDate));
     setImportSummary({
       total: importPreview?.total || 0,
       added: newMatches.length,
@@ -380,6 +382,17 @@ function Matches({ matches, matchScope, setMatches, players = [], appSettings = 
     });
     setImportPreview(null);
     showToast(t("pages.matches.matchesImported", { count: newMatches.length }), newMatches.length ? "ok" : "info");
+  }
+
+  function toggleWithdrawal(match) {
+    if (!canManage || !withdrawalKey(match)) return;
+    const withdraw = !isWithdrawnFixture(match);
+    const action = withdraw ? "withdrawOpponent" : "restoreOpponent";
+    setConfirmState({
+      message: t(`pages.matches.${action}Confirm`, { opponent: match.opponent }),
+      confirmLabel: t(`pages.matches.${action}`),
+      onConfirm: () => setMatches((fixtures) => markOpponentWithdrawn(fixtures, match, withdraw, seasonBounds?.id)),
+    });
   }
 
   function deleteMatch(id) {
@@ -441,7 +454,7 @@ function Matches({ matches, matchScope, setMatches, players = [], appSettings = 
         eyebrow={t("pages.matches.title")}
         title="Centro partite"
         subtitle="Gestisci convocazioni e risultati. Apri il tabellino per minuti, gol, assist e gol subiti dei portieri."
-        meta={<Badge tone="blue">{scopedMatches.length} {t("pages.matches.matchesCount")}</Badge>}
+        meta={<Badge tone="blue">{validFixtures.length} {t("pages.matches.matchesCount")}</Badge>}
       />
 
       <MatchScopeFilters scope={matchScope} />
@@ -461,6 +474,7 @@ function Matches({ matches, matchScope, setMatches, players = [], appSettings = 
           closeResultEdit={() => setResultEditId(null)}
           editMatch={editMatch}
           deleteMatch={deleteMatch}
+          toggleWithdrawal={toggleWithdrawal}
         />
       )}
 
@@ -520,7 +534,7 @@ function Matches({ matches, matchScope, setMatches, players = [], appSettings = 
             counts={{
               all: archiveMatches.length,
               played: archiveMatches.filter((match) => playedMatchIds.has(String(match.id))).length,
-              upcoming: archiveMatches.filter((match) => !playedMatchIds.has(String(match.id))).length,
+              upcoming: archiveMatches.filter((match) => !isWithdrawnFixture(match) && !playedMatchIds.has(String(match.id))).length,
               pending: pendingMatches.length,
             }}
           />
@@ -573,6 +587,7 @@ function Matches({ matches, matchScope, setMatches, players = [], appSettings = 
               closeResultEdit={() => setResultEditId(null)}
               editMatch={editMatch}
               deleteMatch={deleteMatch}
+              toggleWithdrawal={toggleWithdrawal}
             />
           ))}
           {visibleMatches.length === 0 && (
@@ -896,6 +911,7 @@ function MatchFocusCard({
   closeResultEdit,
   editMatch,
   deleteMatch,
+  toggleWithdrawal,
 }) {
   const score = parseMatchResult(match.result, match);
   const status = getMatchStatus(score);
@@ -980,6 +996,9 @@ function MatchFocusCard({
               <Button variant="ghost" onClick={() => editMatch(match)} style={{ minWidth: 0 }}>
                 {t("common.edit")}
               </Button>
+              {withdrawalKey(match) && <Button variant="ghost" onClick={() => toggleWithdrawal(match)}>
+                  {t("pages.matches.withdrawOpponent")}
+                </Button>}
               <Button variant="danger" onClick={() => deleteMatch(match.id)} style={{ minWidth: 0 }}>
                 {t("common.delete")}
               </Button>
@@ -1009,9 +1028,27 @@ function MatchCard({
   closeResultEdit,
   editMatch,
   deleteMatch,
+  toggleWithdrawal,
 }) {
   const score = parseMatchResult(match.result, match);
   const status = getMatchStatus(score);
+  if (isWithdrawnFixture(match)) {
+    const title = getMatchTitle(match, clubName).plain;
+    return (
+      <AppCard title={title} subtitle={formatDate(match.date)}>
+        <Badge tone="orange">{t(score ? "pages.matches.voidFixture" : "pages.matches.byeFixture")}</Badge>
+        {score && <p>{t("pages.matches.resultPrefix")} {formatHomeAwayScore(score)}</p>}
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
+          {score && <Link to={`/match-stats/${match.id}`}>
+            <Button variant="ghost">{t("pages.matches.historicalStats")}</Button>
+          </Link>}
+          {canManage && <Button variant="ghost" onClick={() => toggleWithdrawal(match)}>
+            {t("pages.matches.restoreOpponent")}
+          </Button>}
+        </div>
+      </AppCard>
+    );
+  }
   const calledUpCount = getMatchPlayerIds(match).length;
   const convocationCount = match.convocazione?.playerIds?.length || 0;
   const matchTeams = getMatchTeams(match, clubName, clubLogo);
@@ -1168,6 +1205,9 @@ function MatchCard({
               <Button variant="ghost" onClick={() => editMatch(match)} style={{ minWidth: 0 }}>
                 {t("common.edit")}
               </Button>
+              {withdrawalKey(match) && <Button variant="ghost" onClick={() => toggleWithdrawal(match)}>
+                  {t("pages.matches.withdrawOpponent")}
+                </Button>}
               <Button variant="danger" onClick={() => deleteMatch(match.id)} style={{ minWidth: 0 }}>
                 {t("common.delete")}
               </Button>

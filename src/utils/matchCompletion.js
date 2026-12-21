@@ -1,3 +1,4 @@
+import { isWithdrawnFixture } from "./matchWithdrawal.js";
 import { getAgendaDateKey } from "./coachAgenda.js";
 import { parseMatchResult, getMatchCompletionPlayerIds, resolveMatchMinutes, parseRecordedMinutes } from "./helpers.js";
 import { getMatchParticipation } from './matchTimeline.js';
@@ -20,6 +21,7 @@ export function getMatchCompletionTasks({ matches, players, rows, canCheckMinute
 
   const pending = [];
   for (const match of matches) {
+    if (isWithdrawnFixture(match)) continue;
     const day = getAgendaDateKey(match.date);
     const score = parseMatchResult(match.result, match);
     if (!day || day > today || (day === today && !score && !match.completed)) continue;

@@ -1,8 +1,9 @@
 import { isLeagueStatsMatch, parseMatchResult } from "./helpers.js";
+import { isWithdrawnFixture } from "./matchWithdrawal.js";
 
 // Only league results contribute points. Missing results must not reset the running total.
 export function buildLeagueSeasonTrend(events = []) {
-  const matches = events.filter((event) => event.type === "Partita" && event.date && isLeagueStatsMatch(event))
+  const matches = events.filter((event) => event.type === "Partita" && event.date && !isWithdrawnFixture(event) && isLeagueStatsMatch(event))
     .sort((a, b) => new Date(a.date) - new Date(b.date));
   return matches.reduce((trend, match) => {
     const result = parseMatchResult(match.result, match);

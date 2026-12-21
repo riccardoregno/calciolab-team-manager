@@ -16,6 +16,7 @@ import "./test-team-billing.mjs";
 import "./test-opponent-lineup-import.mjs";
 import assert from "node:assert/strict";
 import "./test-player-statistics.mjs";
+import "./test-match-withdrawal.mjs";
 import "./test-app-improvements.mjs";
 import { acknowledgeEntityVersions, diffEntityArray, mergeEntityArrayWithRemote } from "../src/utils/syncHelpers.js";
 import {

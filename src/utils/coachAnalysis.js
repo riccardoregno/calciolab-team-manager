@@ -1,4 +1,5 @@
 import { getAgendaDateKey, buildCoachAgenda } from "./coachAgenda.js";
+import { isWithdrawnFixture } from "./matchWithdrawal.js";
 import { getMatchCompletionPlayerIds, getPlayerMatchTotals, parseRecordedMinutes, resolveMatchMinutes, getPlayerUnavailabilityOnDate, hasPlayerTransferred, getSeasonRecord, isLeagueStatsMatch, parseMatchResult } from "./helpers.js";
 
 const order = (a, b) => String(a.date).localeCompare(String(b.date)) || String(a.time || "").localeCompare(String(b.time || ""));
@@ -13,7 +14,7 @@ export function hasRecordedLineup(match, rows = []) {
 
 export function buildCoachAnalysis({ matches = [], players = [], sessions = [], rows = [], now = new Date(), season = "", group = "prima", canCheckStats = true, leagueOnly = true } = {}) {
   const today = getAgendaDateKey(now);
-  const scoped = matches.filter((match) => getAgendaDateKey(match.date) && (!season || !match.season || match.season === season));
+  const scoped = matches.filter((match) => !isWithdrawnFixture(match) && getAgendaDateKey(match.date) && (!season || !match.season || match.season === season));
   const past = scoped.filter((match) => getAgendaDateKey(match.date) < today || (getAgendaDateKey(match.date) === today && parseMatchResult(match.result, match))).sort(order);
   const played = past.filter((match) => (!leagueOnly || isLeagueStatsMatch(match)) && parseMatchResult(match.result, match));
   const record = getSeasonRecord(played);

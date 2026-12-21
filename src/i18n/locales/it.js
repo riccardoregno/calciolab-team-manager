@@ -1048,6 +1048,13 @@ export const it = {
       importErrorNoPlayers: "Nessun giocatore valido trovato. Verifica la mappatura.",
     },
     matches: {
+      withdrawOpponent: "Segna squadra ritirata",
+      restoreOpponent: "Annulla ritiro",
+      withdrawOpponentConfirm: "Segnare {{opponent}} come ritirato in questa stagione e competizione? I risultati e i minutaggi restano nello storico ma non contano nelle statistiche. Le gare non disputate diventano riposi.",
+      restoreOpponentConfirm: "Annullare il ritiro di {{opponent}} e reincludere le gare nelle statistiche?",
+      voidFixture: "Gara annullata",
+      byeFixture: "Riposo",
+      historicalStats: "Apri tabellino storico",
       title: "Partite",
       subtitle: "Match center, risultati, loghi squadre e note tecniche",
       newMatch: "+ Nuova partita",

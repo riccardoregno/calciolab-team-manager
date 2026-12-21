@@ -20,6 +20,7 @@ import Badge from "../components/ui/Badge";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import { useAreaPermission } from "../components/auth/permissionContext";
 import { formatShortDate, getAvailabilityGroups, getSessionLoad, createId, parseMatchResult } from "../utils/helpers";
+import { inheritOpponentWithdrawal, isWithdrawnFixture } from "../utils/matchWithdrawal.js";
 import { styles } from "../styles/index.js";
 import { useTranslation } from "../i18n";
 import { getAgendaEventTime, getEventTimeUpdate } from '../utils/coachAgenda';
@@ -78,7 +79,7 @@ function weekOffsetForDate(date) {
 
 
 function Calendar({
-  events, players, setSessions, setMatches, sessions = [], matches = [], appSettings = {}, canOpenDetails = false }) {
+  events, players, setSessions, setMatches, sessions = [], matches = [], appSettings = {}, canOpenDetails = false, seasonId }) {
 
   const { t } = useTranslation();
   const [view, setView] = useTabState("view", "week");
@@ -113,7 +114,7 @@ function Calendar({
     };
     if (type === "Partita") {
       const opponent = title || "Avversario"; // stored data value — not translated
-      setMatches?.([...matches, {
+      setMatches?.((fixtures) => [...fixtures, inheritOpponentWithdrawal(fixtures, {
         ...base,
         type:       "Partita",
         matchKind:  matchKind || "Campionato",
@@ -127,7 +128,7 @@ function Calendar({
         lineup:     { starterIds: [], benchIds: [], calledUpIds: [] },
         matchPlan:  "",
         staffNotes: "",
-      }]);
+      }, seasonId)]);
     } else {
       setSessions?.([...sessions, {
         ...base,
@@ -248,16 +249,19 @@ function Calendar({
 }
 
 function CalendarEventTitle({ event, canOpenDetails, style, children }) {
+  const { t } = useTranslation();
   const id = event.id == null ? "" : encodeURIComponent(event.id);
   const match = event.type === "Partita";
-  const path = !canOpenDetails || !id || event.type === "Altro" ? null : match
+  const withdrawn = match && isWithdrawnFixture(event);
+  const path = withdrawn || !canOpenDetails || !id || event.type === "Altro" ? null : match
     ? (parseMatchResult(event.result, event) ? "/post-match/" : "/match-day/") + id
     : "/session-attendance/" + id;
   const title = match ? event.opponent || event.title : event.title;
-  const content = <>{children}{title}</>;
+  const label = withdrawn ? `${t(parseMatchResult(event.result, event) ? "pages.matches.voidFixture" : "pages.matches.byeFixture")} · ${title}` : title;
+  const content = <>{!withdrawn && children}{label}</>;
   return path
     ? <Link to={path} title={title} style={{ ...style, display: "block", textDecoration: "underline", textUnderlineOffset: 3 }}>{content}</Link>
-    : <span title={title} style={{ ...style, display: "block" }}>{content}</span>;
+    : <span title={label} style={{ ...style, display: "block" }}>{content}</span>;
 }
 
 function MonthView({ events, monthDate, setMonthDate, onQuickCreate, onDeleteEvent, onEditEvent, canManage = true, canOpenDetails }) {
@@ -622,7 +626,7 @@ function WeekView({ events, players, onQuickCreate, onDeleteEvent, onEditEvent, 
   const weekEndKey   = week[6].key;
   const weekEvents    = events.filter((e) => e.date >= weekStartKey && e.date <= weekEndKey);
   const sessions     = weekEvents.filter((e) => e.type !== "Partita");
-  const matches      = weekEvents.filter((e) => e.type === "Partita");
+  const matches      = weekEvents.filter((e) => e.type === "Partita" && !isWithdrawnFixture(e));
   const availability = getAvailabilityGroups(players);
   const weeklyLoad   = sessions.reduce((sum, s) => sum + getSessionLoad(s), 0);
 

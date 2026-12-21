@@ -8,12 +8,13 @@ import { BrowserRouter, Routes, Route, Navigate, useParams, useLocation } from "
 
 import { styles } from "./styles/index.js";
 import { useTranslation } from "./i18n";
+import { isWithdrawnFixture } from "./utils/matchWithdrawal.js";
 import { buildMatchScope, buildStatisticsEvents } from "./utils/matchScope.js";
 import RouteScrollReset from "./components/layout/RouteScrollReset";
 import Sidebar from "./components/layout/Sidebar";
 import Topbar from "./components/layout/Topbar";
 import { calendarNavigationItem } from "./constants/navigation";
-import { getCurrentUserRole, isRoleAllowed } from "./utils/helpers";
+import { getCurrentUserRole, isRoleAllowed, parseMatchResult } from "./utils/helpers";
 import MobileBottomNav from "./components/layout/MobileBottomNav";
 import FeatureGate from "./components/premium/FeatureGate";
 import RoleGate from "./components/auth/RoleGate";
@@ -138,6 +139,13 @@ function extractRemoteSubscription(team) {
 
 function Blank() { return null; }
 
+function ActiveFixtureRoute({ matches, children }) {
+  const { id } = useParams();
+  const match = matches.find((entry) => String(entry.id) === id);
+  if (!isWithdrawnFixture(match)) return children;
+  const to = parseMatchResult(match.result, match) ? `/match-stats/${encodeURIComponent(id)}` : "/matches";
+  return <Navigate to={to} replace />;
+}
 
 function RouteSaveStatus(props) {
   const { pathname } = useLocation();
@@ -221,6 +229,7 @@ function App() {
     synchronized: !loading && !refreshing && !remoteSaving && storageSource === "supabase" && !storageError,
   });
   const { players, sessions, matches, setPlayers, setSessions, setMatches } = seasonWorkspace;
+  const activeMatches = useMemo(() => matches.filter((match) => !isWithdrawnFixture(match)), [matches]);
 
   const testBillingState = getTeamBillingTestState(auth.team?.team_billing_test);
   const previewAppSettings = useMemo(() => {
@@ -310,7 +319,7 @@ function App() {
   // Wire automatic event reminders (fires on load + every hour when notifications are enabled)
   useEventReminders({
     sessions,
-    matches,
+    matches: activeMatches,
     players,
     enabled:  Boolean(previewAppSettings?.notifications?.enabled),
   });
@@ -627,7 +636,7 @@ function App() {
                       players={players}
                       exercises={exercises}
                       sessions={sessions}
-                      matches={matches}
+                      matches={activeMatches}
                       physicalTests={physicalTests}
                       appSettings={previewAppSettings}
                       setAppSettings={setAppSettings}
@@ -736,7 +745,7 @@ function App() {
                       players={players}
                       exercises={exercises}
                       sessions={sessions}
-                      matches={matches}
+                      matches={activeMatches}
                       physicalTests={physicalTests}
                       gpsSessions={gpsSessions}
                       appSettings={previewAppSettings}
@@ -777,7 +786,7 @@ function App() {
                     <PlayerComparison
                       players={players}
                       sessions={sessions}
-                      matches={matches}
+                      matches={activeMatches}
                       physicalTests={physicalTests}
                       teamId={auth.team?.id}
                       appSettings={previewAppSettings}
@@ -790,7 +799,7 @@ function App() {
                 path="/season-goals"
                 element={
                   gate(coachRoles, <SeasonGoals
-                    matches={matches}
+                    matches={activeMatches}
                     players={players}
                     appSettings={previewAppSettings}
                     setAppSettings={setAppSettings}
@@ -853,7 +862,7 @@ function App() {
                       <PlayerPortal
                         players={players}
                         sessions={sessions}
-                        matches={matches}
+                        matches={activeMatches}
                         physicalTests={physicalTests}
                         appSettings={previewAppSettings}
                         setAppSettings={setAppSettings}
@@ -867,7 +876,7 @@ function App() {
                         <PlayerPortal
                           players={players}
                           sessions={sessions}
-                          matches={matches}
+                          matches={activeMatches}
                           physicalTests={physicalTests}
                           appSettings={previewAppSettings}
                           setAppSettings={setAppSettings}
@@ -911,7 +920,7 @@ function App() {
                 element={
                   gate(technicalRoles, <FeatureGate featureKey="matchDay" appSettings={previewAppSettings}>
                     <MatchDay
-                      matches={matches}
+                      matches={activeMatches}
                       setMatches={setMatches}
                       players={players}
                       appSettings={previewAppSettings}
@@ -924,12 +933,12 @@ function App() {
                 path="/match-day/:id"
                 element={
                   gate(technicalRoles, <FeatureGate featureKey="matchDay" appSettings={previewAppSettings}>
-                    <MatchDay
+                    <ActiveFixtureRoute matches={matches}><MatchDay
                       matches={matches}
                       setMatches={setMatches}
                       players={players}
                       appSettings={previewAppSettings}
-                    />
+                    /></ActiveFixtureRoute>
                   </FeatureGate>, "matches")
                 }
               />
@@ -937,19 +946,19 @@ function App() {
               <Route
                 path="/match-live/:id"
                 element={
-                  gate(technicalRoles, <MatchLive
+                  gate(technicalRoles, <ActiveFixtureRoute matches={matches}><MatchLive
                     matches={matches}
                     setMatches={setMatches}
                     players={players}
                     appSettings={previewAppSettings}
-                  />, "matches")
+                  /></ActiveFixtureRoute>, "matches")
                 }
               />
 
               <Route path="/match-completion/:id" element={
-                gate(technicalRoles, <MatchCompletion matches={matches} setMatches={setMatches}
+                gate(technicalRoles, <ActiveFixtureRoute matches={matches}><MatchCompletion matches={matches} setMatches={setMatches}
                   players={players} teamId={teamId}
-                  clubName={previewAppSettings.workspaceProfile?.teamName || previewAppSettings.workspaceProfile?.clubName || "CalcioLab"} />, "matches")
+                  clubName={previewAppSettings.workspaceProfile?.teamName || previewAppSettings.workspaceProfile?.clubName || "CalcioLab"} /></ActiveFixtureRoute>, "matches")
               } />
 
               <Route
@@ -996,13 +1005,13 @@ function App() {
               <Route
                 path="/match-convocation/:id"
                 element={
-                  gate(technicalRoles, <MatchConvocation
+                  gate(technicalRoles, <ActiveFixtureRoute matches={matches}><MatchConvocation
                     teamId={auth.team?.id}
                     players={players}
                     matches={matches}
                     setMatches={setMatches}
                     appSettings={previewAppSettings}
-                  />, "matches")
+                  /></ActiveFixtureRoute>, "matches")
                 }
               />
 
@@ -1023,7 +1032,7 @@ function App() {
                     players={players}
                     setPlayers={setPlayers}
                     sessions={sessions}
-                    matches={matches}
+                    matches={activeMatches}
                     loading={loading}
                     teamId={auth.team?.id}
                     appSettings={previewAppSettings}
@@ -1037,6 +1046,7 @@ function App() {
                   gate(calendarNavigationItem.roles, <Calendar
                     events={[...sessions, ...matches]}
                     canOpenDetails={technicalRoles.includes(auth.team?.role)}
+                    seasonId={seasonWorkspace.season?.id}
                     players={players}
                     updateEventAttendance={updateEventAttendance}
                     setSessions={setSessions}
@@ -1055,7 +1065,7 @@ function App() {
                     players={players}
                     setPlayers={setPlayers}
                     sessions={sessions}
-                    matches={matches}
+                    matches={activeMatches}
                     physicalTests={physicalTests}
                     setStaffTasks={setStaffTasks}
                     appSettings={previewAppSettings}
@@ -1096,7 +1106,7 @@ function App() {
                     sessions={sessions}
                     setSessions={setSessions}
                     players={players}
-                    matches={matches}
+                    matches={activeMatches}
                     appSettings={previewAppSettings}
                     loading={loading}
                     teamId={auth.team?.id}

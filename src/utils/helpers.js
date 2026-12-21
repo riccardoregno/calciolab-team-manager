@@ -1,5 +1,7 @@
 import { COACH_PREMIUM_MONTHLY_CENTS } from "../../supabase/functions/_shared/coachSubscription.js";
 
+import { isWithdrawnFixture } from "./matchWithdrawal.js";
+
 /** Restituisce la data odierna come stringa YYYY-MM-DD nel fuso orario locale.
  *  toISOString() usa UTC: in Italia (UTC+2) dopo le 22:00 restituisce domani. */
 export function localDateString(d = new Date()) {
@@ -1401,6 +1403,7 @@ export function parseMatchResult(result, match = null) {
 export function getSeasonRecord(matches = []) {
   let wins = 0, draws = 0, losses = 0, goalsFor = 0, goalsAgainst = 0, cleanSheets = 0, played = 0;
   for (const match of matches) {
+    if (isWithdrawnFixture(match)) continue;
     const parsed = parseMatchResult(match.result, match);
     if (!parsed) continue;
     played++;
@@ -1827,7 +1830,7 @@ export function getPlayerMatchEntries(player, matches = [], rows = [], leagueOnl
     .filter((row) => row.player_id == null || String(row.player_id) === String(player.id))
     .map((row) => [String(row.match_id), row]));
   const today = localDateString();
-  return matches.filter((match) => !hasPlayerTransferred(player, match.date) && (!leagueOnly || isLeagueStatsMatch(match)) && normalizeStatsDate(match.date) && normalizeStatsDate(match.date) <= today)
+  return matches.filter((match) => !isWithdrawnFixture(match) && !hasPlayerTransferred(player, match.date) && (!leagueOnly || isLeagueStatsMatch(match)) && normalizeStatsDate(match.date) && normalizeStatsDate(match.date) <= today)
     .flatMap((event) => {
       const local = event.attendance?.[player.id];
       const db = byMatch.get(String(event.id));
@@ -1861,7 +1864,7 @@ export function getGoalkeeperRecord(player, matches = [], players = [], rows = [
   let total = 0, appearances = 0, knownAppearances = 0, cleanSheets = 0;
   let rateGoals = 0, rateMinutes = 0, rateMatches = 0;
   for (const match of matches) {
-    if ((leagueOnly && !isLeagueStatsMatch(match)) || !normalizeStatsDate(match.date) || normalizeStatsDate(match.date) > localDateString()) continue;
+    if (isWithdrawnFixture(match) || (leagueOnly && !isLeagueStatsMatch(match)) || !normalizeStatsDate(match.date) || normalizeStatsDate(match.date) > localDateString()) continue;
     const dataFor = (keeper) => byMatch.get(String(match.id))?.get(String(keeper.id)) ?? match.attendance?.[keeper.id];
     const minutesFor = (keeper) => {
       const row = byMatch.get(String(match.id))?.get(String(keeper.id));

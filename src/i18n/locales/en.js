@@ -1055,6 +1055,13 @@ export const en = {
       importErrorNoPlayers: "No valid players found. Check the column mapping.",
     },
     matches: {
+      withdrawOpponent: "Mark opponent withdrawn",
+      restoreOpponent: "Undo withdrawal",
+      withdrawOpponentConfirm: "Mark {{opponent}} as withdrawn for this season and competition? Results and minutes stay in the archive but do not count in statistics. Unplayed fixtures become byes.",
+      restoreOpponentConfirm: "Undo the withdrawal of {{opponent}} and put the fixtures back in the statistics?",
+      voidFixture: "Voided fixture",
+      byeFixture: "Bye",
+      historicalStats: "View archived match stats",
       title: "Matches",
       subtitle: "Match center, results, team logos and technical notes",
       newMatch: "+ New match",

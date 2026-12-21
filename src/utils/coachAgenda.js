@@ -1,3 +1,4 @@
+import { isWithdrawnFixture } from "./matchWithdrawal.js";
 // Calendar dates stay local and are compared as YYYY-MM-DD, never as 24-hour offsets.
 function localKey(date) {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
@@ -28,7 +29,7 @@ export function buildCoachAgenda(sessions = [], matches = [], now = new Date()) 
   const nowClock = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
   const events = [
     ...sessions.map((event) => ({ ...event, type: event.type || "Allenamento" })),
-    ...matches.map((event) => ({ ...event, type: event.type || "Partita" })),
+    ...matches.filter((event) => !isWithdrawnFixture(event)).map((event) => ({ ...event, type: event.type || "Partita" })),
   ].filter((event) => getAgendaDateKey(event.date))
     .sort((a, b) => getAgendaDateKey(a.date).localeCompare(getAgendaDateKey(b.date)) || clock(a).localeCompare(clock(b)));
   const upcoming = events.filter((event) => getAgendaDateKey(event.date) >= today);
