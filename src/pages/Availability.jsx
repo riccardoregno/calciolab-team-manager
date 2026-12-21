@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import AppCard from "../components/ui/AppCard";
+import AvailabilityToday from "../components/AvailabilityToday";
 import Button from "../components/ui/Button";
 import PageHeader from "../components/ui/PageHeader";
 import Modal from "../components/ui/Modal";
@@ -10,10 +11,11 @@ import MetricStrip from "../components/ui/MetricStrip";
 import { useToast } from "../components/ui/Toast";
 import { useAreaPermission } from "../components/auth/permissionContext";
 import { styles } from "../styles/index.js";
-import { createId, getPlayerUnavailabilityOnDate, hasPlayerTransferred, localDateString } from "../utils/helpers";
+import { createId, getPlayerUnavailabilityOnDate, hasPlayerTransferred, isPlayerEligibleForTraining, localDateString } from "../utils/helpers";
+import { groupDailyAvailability } from "../utils/dailyAvailability";
 import { useTranslation } from "../i18n";
 import { supabase, isSupabaseConfigured } from "../lib/supabaseClient";
-import { fetchPlayerAvailability } from "../services/playerAvailability";
+import { fetchCurrentPlayerAvailability, fetchPlayerAvailability } from "../services/playerAvailability";
 import { useAuth } from "../hooks/useAuth";
 
 // Limite di giorni renderizzati nella pianificazione "giorno per giorno" —
@@ -289,12 +291,19 @@ export default function Availability({
   const { canManage } = useAreaPermission();
   const auth = useAuth();
   const teamName = auth.profile?.teamName || auth.profile?.clubName || auth.team?.name || "Squadra";
+  const today = localDateString();
+  const showToday = canManage && auth.team?.role !== "player";
+  const [rosterGroup, setRosterGroup] = useState("prima");
+  const [currentAvailability, setCurrentAvailability] = useState(null);
+  const [availabilityRetry, setAvailabilityRetry] = useState(0);
+  const refreshAvailability = () => setAvailabilityRetry((value) => value + 1);
 
   const [selfAvailData, setSelfAvailData] = useState([]);
   const [selfAvailLoading, setSelfAvailLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
+    let request = 0;
 
     if (!teamId) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -310,7 +319,22 @@ export default function Availability({
       setSelfAvailLoading(false);
     }
 
+    async function loadCurrentAvailability() {
+      if (!showToday) return;
+      const version = ++request;
+      let result;
+      try {
+        result = await fetchCurrentPlayerAvailability({ teamId, date: today });
+      } catch (error) {
+        result = { data: [], error };
+      }
+      if (active && request === version) {
+        setCurrentAvailability({ teamId, date: today, retry: availabilityRetry, ...result });
+      }
+    }
+
     loadPlayerAvailability({ showLoading: true });
+    loadCurrentAvailability();
 
     if (!isSupabaseConfigured || !supabase) {
       return () => {
@@ -320,6 +344,7 @@ export default function Availability({
 
     function applyAvailabilityChange(payload) {
       if (!active) return;
+      loadCurrentAvailability();
       const row = payload.new || payload.old;
       if (!row?.id) return;
 
@@ -357,7 +382,7 @@ export default function Availability({
       active = false;
       supabase.removeChannel(channel);
     };
-  }, [teamId]);
+  }, [teamId, today, showToday, availabilityRetry]);
   const searchParams = new URLSearchParams(location.search);
   const openModal = searchParams.get("modal") === AVAILABILITY_MODAL;
   const editingPlayerParam = searchParams.get("playerId") || "";
@@ -385,6 +410,16 @@ export default function Availability({
   );
 
   const activePlayers = players.filter((player) => !hasPlayerTransferred(player));
+  const hasJuniors = showToday && activePlayers.some((player) => player.gruppo === "juniores" && isPlayerEligibleForTraining(player, today));
+  const todayGroup = hasJuniors ? rosterGroup : "prima";
+  const todayData = currentAvailability?.teamId === teamId && currentAvailability.date === today &&
+    currentAvailability.retry === availabilityRetry ? currentAvailability : null;
+  const todayGroups = useMemo(() => groupDailyAvailability({
+    players: showToday ? players : [],
+    declarations: todayData?.data || [],
+    date: today,
+    group: todayGroup,
+  }), [players, showToday, todayData, today, todayGroup]);
 
   async function exportAvailabilityPDF() {
     const { generateAvailabilityPDF } = await import("../utils/generateAvailabilityExport");
@@ -403,15 +438,10 @@ export default function Availability({
   }
 
   const injuredPlayers = activePlayers.filter((p) => UNAVAILABLE.includes(p.status || "Disponibile"));
-  // Il conteggio "Disponibili" in testa alla pagina riguarda solo la prima squadra:
-  // i Juniores sono un gruppo a parte (vedi anche Rosa) e non devono alterare
-  // il numero di riferimento usato per organizzare gli allenamenti della prima squadra.
-  const primaPlayers = activePlayers.filter((p) => (p.gruppo || "prima") === "prima");
-  const availablePlayers = primaPlayers.filter((p) => !UNAVAILABLE.includes(p.status || "Disponibile"));
-
   async function handleSyncNow() {
     if (!onSyncNow) return;
     const result = await onSyncNow();
+    if (showToday) refreshAvailability();
     if (result?.source === "supabase") {
       showToast("Dati aggiornati dal cloud", "ok");
     } else if (result?.error) {
@@ -678,15 +708,20 @@ export default function Availability({
         }
       />
 
+      {showToday && (
+        <AvailabilityToday groups={todayGroups} teamGroup={todayGroup} onTeamGroup={setRosterGroup}
+          hasJuniors={hasJuniors} loading={loading || Boolean(teamId && !todayData)}
+          error={Boolean(todayData?.error)} onRetry={refreshAvailability} />
+      )}
+
       {/* KPI + azione */}
       <MetricStrip
         className="mobile-scroll-x"
         style={{ marginBottom: 12 }}
         items={[
-          { key: "available", label: "Disponibili prima squadra", value: `${availablePlayers.length}/${primaPlayers.length}`, color: "#22c55e" },
-          { key: "totalRoster", label: "Rosa totale", value: players.length, color: "#38bdf8" },
+          { key: "totalRoster", label: "Rosa totale", value: activePlayers.length, color: "#38bdf8" },
           ...STATUS_OPTIONS.map((s) => {
-            const n = players.filter((p) => p.status === s.value).length;
+            const n = activePlayers.filter((p) => p.status === s.value).length;
             return n > 0 ? { key: s.value, label: t(s.labelKey), value: n, color: s.color } : null;
           }),
         ]}

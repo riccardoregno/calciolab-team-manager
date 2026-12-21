@@ -20,6 +20,28 @@ export async function fetchPlayerAvailability({ teamId, playerId = null }) {
   return { data: data || [], error };
 }
 
+// Current date only: the general history's 200-record cap can hide a still-valid
+// declaration when many newer entries exist. The summary does not need reasons.
+export async function fetchCurrentPlayerAvailability({ teamId, date }) {
+  if (!isSupabaseConfigured || !teamId || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    return { data: [], error: new Error("Availability unavailable") };
+  }
+  const rows = [];
+  const pageSize = 200;
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await supabase.from("player_availability")
+      .select("id, player_id, status, date_from, date_to, created_at, updated_at")
+      .eq("team_id", teamId)
+      .lte("date_from", date)
+      .or(`date_to.is.null,date_to.gte.${date}`)
+      .order("id", { ascending: true })
+      .range(from, from + pageSize - 1);
+    if (error) return { data: [], error };
+    rows.push(...(data || []));
+    if (!data || data.length < pageSize) return { data: rows, error: null };
+  }
+}
+
 // Upsert: replaces the active record for player+team covering today.
 // Simple model: one "current" availability entry per player (date_from = today, date_to = null).
 /** @param {{ teamId: string, playerId: string, status: string, reason?: string }} params
